@@ -131,10 +131,19 @@
         <p class="dz-title">Drop a .har file here</p>
         <div class="dz-actions">
           <button type="button" id="har-load">Choose a HAR file</button>
-          <button type="button" class="secondary" id="har-sample">Try the sample: a fictional patient portal</button>
         </div>
         <input type="file" id="har-file" accept=".har,application/json" hidden>
         <p class="muted small">Runs entirely in your browser. No sign-in, nothing is uploaded, and no AI is involved in these three steps.</p>
+      </div>
+      <div class="test-file">
+        <div class="test-file-text">
+          <h3>No HAR file yet? Use the test file</h3>
+          <p>A recording from a fictional patient portal, “Lumen Care,” where a patient can’t download their report. It has 11 requests with planted problems (a 404, a 403, a slow 500, a blocked tracker and an expired sign-in) and fake cookies, tokens, a password and patient details, so you can watch every step work. Nothing in it is real.</p>
+        </div>
+        <div class="test-file-actions">
+          <button type="button" id="har-sample">Run the test file</button>
+          <a class="button-link" id="har-sample-dl" href="/samples/lumen-care-portal-demo.har" download="lumen-care-portal-demo.har">Download it to look inside first</a>
+        </div>
       </div>
       <details class="capture-help">
         <summary>How a customer captures a HAR file in Chrome</summary>

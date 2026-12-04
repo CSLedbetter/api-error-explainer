@@ -217,3 +217,9 @@ details.facts-box[open] { gap: 8px; }
   .modes, .steps { grid-template-columns: 1fr; }
   .har-intro, .har { padding: 18px; }
 }
+.test-file { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 16px 18px; }
+.test-file-text { flex: 1 1 420px; display: grid; gap: 4px; }
+.test-file-text h3 { font-size: 17px; }
+.test-file-text p { color: var(--ink-2); font-size: 14px; }
+.test-file-actions { display: grid; gap: 8px; justify-items: center; }
+a.button-link { font-size: 14px; font-weight: 500; }

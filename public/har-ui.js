@@ -37,21 +37,42 @@ $('input').addEventListener('paste', (ev) => {
   try { parsed = JSON.parse(text); } catch { return; }
   if (!isHar(parsed)) return;
   ev.preventDefault();
+  setMode('har');
   handle(parsed, 'pasted HAR');
 });
 
-// Drag and drop onto the input panel.
-const drop = $('input').closest('.panel');
-drop.addEventListener('dragover', (ev) => { if ([...ev.dataTransfer.items].some((i) => i.kind === 'file')) { ev.preventDefault(); drop.classList.add('dropping'); } });
-drop.addEventListener('dragleave', () => drop.classList.remove('dropping'));
+// Drag and drop onto the HAR tool.
+const drop = $('mode-har');
+const zone = $('har-drop');
+drop.addEventListener('dragover', (ev) => { if ([...ev.dataTransfer.items].some((i) => i.kind === 'file')) { ev.preventDefault(); zone.classList.add('dropping'); } });
+drop.addEventListener('dragleave', (ev) => { if (!drop.contains(ev.relatedTarget)) zone.classList.remove('dropping'); });
 drop.addEventListener('drop', async (ev) => {
-  drop.classList.remove('dropping');
+  zone.classList.remove('dropping');
   const file = ev.dataTransfer.files?.[0];
   if (!file) return;
   ev.preventDefault();
   if (file.size > MAX_BYTES) return showError('That file is over the 50 MB limit.');
   handle(await file.text(), file.name);
 });
+
+// ---------- the two tools are tabs ----------
+export function setMode(mode, { focus = false } = {}) {
+  const har = mode === 'har';
+  $('mode-har').hidden = !har;
+  $('mode-api').hidden = har;
+  $('tab-har').setAttribute('aria-selected', String(har));
+  $('tab-api').setAttribute('aria-selected', String(!har));
+  if (har && location.hash !== '#har') history.replaceState(null, '', '#har');
+  if (!har && location.hash === '#har') history.replaceState(null, '', location.pathname + location.search);
+  if (focus) $(har ? 'tab-har' : 'tab-api').focus();
+}
+$('tab-api').addEventListener('click', () => setMode('api'));
+$('tab-har').addEventListener('click', () => setMode('har'));
+document.querySelector('.modes').addEventListener('keydown', (ev) => {
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  setMode($('tab-har').getAttribute('aria-selected') === 'true' ? 'api' : 'har', { focus: true });
+});
+if (location.hash === '#har') setMode('har');
 
 function handle(raw, name) {
   let result;
@@ -63,62 +84,89 @@ function handle(raw, name) {
 }
 
 function showError(msg) {
+  setMode('har');
   const box = $('har');
   box.hidden = false;
   box.replaceChildren(el('p', { className: 'error', textContent: msg }));
 }
 
+const step = (n, title, lead, ...body) => el('section', { className: 'har-step' },
+  el('div', { className: 'har-step-head' }, el('span', { className: 'step-n', textContent: String(n) }),
+    el('div', {}, el('h3', { textContent: title }), el('p', { className: 'muted', textContent: lead }))),
+  ...body);
+const fmtTime = (iso) => { try { return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium' }); } catch { return iso; } };
+
 function render() {
   const { name, report, analysis: a } = current;
   const box = $('har');
   box.hidden = false;
+  const fileBase = name.replace(/\.har$/i, '').replace(/[^\w.-]+/g, '-');
 
-  const head = el('div', { className: 'res-head' },
-    el('p', { className: 'eyebrow', textContent: 'HAR file, sanitized in your browser' }),
-    el('h2', { textContent: name }),
-    el('div', { className: 'badges' },
-      el('span', { className: 'badge', textContent: `${a.total} requests` }),
-      el('span', { className: `badge ${a.failed.length ? 'esc' : ''}`, textContent: `${a.failed.length} failed` }),
-      el('span', { className: `badge ${a.slow.length ? 'customer' : ''}`, textContent: `${a.slow.length} slow` }),
-      el('span', { className: 'badge approved', textContent: `${report.total} sensitive values removed` }),
-      el('span', { className: `badge ${report.leaks ? 'esc' : 'approved'}`, textContent: report.leaks ? `Leak check: ${report.leaks} found` : 'Leak check passed' }),
-    ));
+  // Header
+  const again = el('button', { type: 'button', className: 'secondary', textContent: 'Load another file' });
+  again.addEventListener('click', () => { $('har-drop').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('har-load').focus(); });
+  const head = el('div', { className: 'har-result-head' },
+    el('div', {}, el('p', { className: 'eyebrow', textContent: 'Results' }), el('h2', { textContent: name })),
+    again);
 
+  // Step 1
   const removed = Object.entries(report.counts).filter(([, n]) => n);
-  const facts = el('details', { className: 'facts-box' },
-    el('summary', { textContent: 'What was removed before anything else happened' }),
-    el('dl', {}, ...removed.flatMap(([k, n]) => [el('dt', { textContent: LABELS[k] || k }), el('dd', { textContent: String(n) })])),
-    el('p', { className: 'muted small', textContent: 'Kept on purpose: status codes, request IDs, error codes, URL paths, timings and the browser version, because an escalation needs them. The leak check searches the cleaned file for every original value it removed. Free-text fields can still hold a name, so skim the file before you share it.' }));
-
-  const rows = [...a.failed, ...a.slow];
-  const table = rows.length
-    ? el('div', { className: 'table-wrap' }, el('table', { className: 'people har-table' },
-        el('thead', {}, el('tr', {}, ...['#', 'Status', 'Request', 'Time', 'Request ID'].map((t) => el('th', { textContent: t })))),
-        el('tbody', {}, ...rows.map((e) => el('tr', { className: e.failed ? 'failed' : 'slow' },
-          el('td', { className: 'mono', textContent: String(e.index) }),
-          el('td', {}, el('span', { className: `badge ${e.failed ? 'esc' : 'customer'}`, textContent: e.status ? `${e.status}` : 'none' })),
-          el('td', {}, el('span', { className: 'mono', textContent: `${e.method} ${shortUrl(e.url, 90)}` }), el('span', { className: 'muted small block', textContent: e.statusText })),
-          el('td', { className: 'mono', textContent: `${e.time.toLocaleString('en-US')} ms` }),
-          el('td', { className: 'mono', textContent: e.requestId.replace(/^[^:]+:\s*/, '') || '—' }),
-        )))))
-    : el('p', { className: 'muted', textContent: 'No failed or slow requests in this capture. Ask the customer to reproduce the problem with DevTools open and “Preserve log” checked.' });
-
-  const download = el('button', { type: 'button', textContent: 'Download sanitized HAR' });
+  const download = el('button', { type: 'button', textContent: 'Download the sanitized HAR' });
+  download.disabled = report.leaks > 0;
   download.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(current.har, null, 2)], { type: 'application/json' });
-    const a2 = el('a', { href: URL.createObjectURL(blob), download: `${name.replace(/\.har$/i, '').replace(/[^\w.-]+/g, '-')}.sanitized.har` });
-    document.body.append(a2); a2.click(); a2.remove();
-    setTimeout(() => URL.revokeObjectURL(a2.href), 2000);
+    const link = el('a', { href: URL.createObjectURL(blob), download: `${fileBase}.sanitized.har` });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
-  download.disabled = report.leaks > 0;
+  const s1 = step(1, 'Sanitized',
+    report.leaks
+      ? `Removed ${report.total} sensitive values, but the leak check still found ${report.leaks}. Download is turned off.`
+      : `Removed ${report.total} sensitive values. Leak check passed: none of them appear anywhere in the cleaned file.`,
+    el('div', { className: 'badges' },
+      el('span', { className: 'badge approved', textContent: `${report.total} values removed` }),
+      el('span', { className: `badge ${report.leaks ? 'esc' : 'approved'}`, textContent: report.leaks ? 'Leak check failed' : 'Leak check passed' })),
+    el('details', { className: 'facts-box' },
+      el('summary', { textContent: 'See what was removed' }),
+      el('dl', {}, ...removed.flatMap(([k, n]) => [el('dt', { textContent: LABELS[k] || k }), el('dd', { textContent: String(n) })])),
+      el('p', { className: 'muted small', textContent: 'Kept on purpose: status codes, request IDs, error codes, URL paths, timings and the browser version, because engineering needs them. Free-text fields can still hold a name, so skim the file before you share it.' })),
+    el('div', { className: 'actions' }, download,
+      el('span', { className: 'muted small', textContent: `Saves ${fileBase}.sanitized.har, the version to attach to the ticket.` })));
 
+  // Step 2
+  const rows = [...a.failed, ...a.slow];
+  const window2 = a.first ? ` captured ${fmtTime(a.first)} to ${fmtTime(a.last)}` : '';
+  const table = rows.length
+    ? el('div', { className: 'table-wrap' }, el('table', { className: 'people har-table' },
+        el('thead', {}, el('tr', {}, ...['Status', 'Request', 'Time', 'Request ID', 'What the server said'].map((t) => el('th', { textContent: t })))),
+        el('tbody', {}, ...rows.map((e) => el('tr', { className: e.failed ? 'failed' : 'slow' },
+          el('td', {}, el('span', { className: `badge ${e.failed ? 'esc' : 'customer'}`, textContent: e.status ? String(e.status) : 'none' }),
+            el('span', { className: 'muted small block', textContent: e.failed ? 'failed' : 'slow' })),
+          el('td', {}, el('span', { className: 'mono', textContent: `${e.method} ${shortUrl(e.url, 120)}` })),
+          el('td', { className: 'mono', textContent: `${e.time.toLocaleString('en-US')} ms` }),
+          el('td', { className: 'mono', textContent: e.requestId.replace(/^[^:]+:\s*/, '') || 'none returned' }),
+          el('td', { className: 'said' }, el('span', { textContent: e.statusText || '' }),
+            e.body ? el('span', { className: 'mono small block', textContent: errorSnippet(e.body) }) : ''),
+        )))))
+    : el('p', { className: 'muted', textContent: 'No failed or slow requests in this capture. Ask the customer to reproduce the problem with DevTools open and “Preserve log” checked, then export again.' });
+  const s2 = step(2, 'Scanned',
+    `Read ${a.total} requests${window2}. Found ${a.failed.length} failed and ${a.slow.length} slow. For each one: status, timing, request ID header and the error body.`,
+    table);
+
+  // Step 3
   const escText = escalationText(a, name);
   const copyEsc = el('button', { type: 'button', className: 'link', textContent: 'Copy' });
   copyEsc.addEventListener('click', () => copy(copyEsc, escText));
+  const s3 = step(3, 'Escalation draft for engineering',
+    'Built from the failed requests in step 2. Paste it into Jira or ServiceNow, attach the sanitized file from step 1, and fill in the lines in [brackets].',
+    el('article', { className: 'reply' },
+      el('header', {}, el('h3', { textContent: 'Ticket text' }), copyEsc),
+      el('pre', { textContent: escText })));
 
-  const send = el('button', { type: 'button', className: 'secondary', textContent: 'Send failed requests to the explainer' });
-  send.disabled = !a.failed.length && !a.slow.length;
+  // Hand-off to the other tool, only when it applies.
+  const send = el('button', { type: 'button', className: 'secondary', textContent: 'Send these to the API error explainer' });
   send.addEventListener('click', () => {
+    setMode('api');
     const input = $('input');
     input.value = summaryText(a, name);
     input.dispatchEvent(new Event('input'));
@@ -126,21 +174,28 @@ function render() {
     $('ticket-chip').hidden = false;
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  const claudeCalls = a.failed.some((e) => /api\.anthropic\.com/i.test(e.url));
+  const handoff = el('div', { className: 'handoff-note' },
+    el('p', { className: 'small', textContent: claudeCalls
+      ? 'Some of these failures are Claude API calls. The API error explainer can diagnose them and draft the customer replies (needs an approved sign-in).'
+      : 'Are any of these failures Claude API calls? The API error explainer can diagnose those and draft the customer replies (needs an approved sign-in).' }),
+    send);
+  send.disabled = !a.failed.length && !a.slow.length;
 
-  const close = el('button', { type: 'button', className: 'link', textContent: 'Close' });
-  close.addEventListener('click', () => { current = null; box.hidden = true; box.replaceChildren(); });
-
-  box.replaceChildren(
-    el('div', { className: 'sec-head' }, head, close),
-    facts,
-    el('div', {}, el('h3', { textContent: 'Failed and slow requests' }), table),
-    el('div', { className: 'actions' }, download, send,
-      el('span', { className: 'muted small', textContent: 'The explainer diagnoses Claude API errors. For other apps, the escalation draft below is the result.' })),
-    el('article', { className: 'reply' },
-      el('header', {}, el('h3', { textContent: 'Escalation draft for engineering' }), copyEsc),
-      el('pre', { textContent: escText })),
-  );
+  box.replaceChildren(head, s1, s2, s3, handoff);
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function errorSnippet(body) {
+  // Prefer the error message from a JSON body; otherwise the first readable text.
+  try {
+    const j = JSON.parse(body);
+    const err = j.error || j;
+    const parts = [err.code || err.type, err.message || err.detail || err.error_description].filter((x) => typeof x === 'string');
+    if (parts.length) return parts.join(': ').slice(0, 220);
+  } catch { /* not JSON */ }
+  const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > 220 ? `${text.slice(0, 219)}…` : text;
 }
 
 async function copy(btn, text) {

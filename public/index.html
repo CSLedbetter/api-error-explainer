@@ -27,7 +27,7 @@
   <header class="hero">
     <p class="eyebrow">Support tooling demo</p>
     <h1>API Error Explainer</h1>
-    <p class="lede">Paste a failed Claude API request, some log lines, or a customer’s ticket, or load a HAR file. It pulls out the hard facts with code, then Claude explains what went wrong, links the right docs, and drafts two replies: one for the customer’s admin and one for an executive.</p>
+    <p class="lede">Two support tools in one page. Explain a failed Claude API request with a diagnosis and ready replies, or turn a customer’s HAR file into a safe, ready-to-file engineering escalation.</p>
     <nav class="family" aria-label="Related tools">
       <a href="https://doc-gap-finder.caseyledbetter.com">Doc Gap Finder</a>
       <span aria-current="page">API Error Explainer</span>
@@ -36,6 +36,18 @@
     </nav>
   </header>
 
+  <div class="modes" role="tablist" aria-label="Choose a tool">
+    <button type="button" role="tab" id="tab-api" aria-controls="mode-api" aria-selected="true">
+      <span class="m-title">API error explainer</span>
+      <span class="m-sub">Paste a failed Claude API request. Claude diagnoses it and drafts the replies.</span>
+    </button>
+    <button type="button" role="tab" id="tab-har" aria-controls="mode-har" aria-selected="false">
+      <span class="m-title">HAR triage <span class="m-new">New</span></span>
+      <span class="m-sub">Sanitize a customer’s browser capture and get the engineering escalation. No sign-in.</span>
+    </button>
+  </div>
+
+  <div id="mode-api" role="tabpanel" aria-labelledby="tab-api" class="mode">
   <section class="panel access" id="auth" aria-live="polite"><p class="muted small">Checking sign-in…</p></section>
 
   <div class="layout">
@@ -61,12 +73,6 @@
           <span class="muted small" id="count">0 / 8,000</span>
           <span class="muted small">API keys, cookies and tokens in pasted text are removed before anything is sent.</span>
         </div>
-        <div class="har-row">
-          <button type="button" class="secondary" id="har-load">Load a HAR file</button>
-          <button type="button" class="link" id="har-sample">Try a sample HAR</button>
-          <input type="file" id="har-file" accept=".har,application/json" hidden>
-          <span class="muted small">HAR files are sanitized in your browser first: cookies, tokens, auth headers and personal fields never leave this page. You can also drop a .har here.</span>
-        </div>
         <details class="own" id="own">
           <summary>Bring your own error: make a real one in 10 seconds</summary>
           <p>Nothing here is canned. Run one of these in a terminal, paste the whole output above, and click Explain. Every answer shows Claude’s request ID so you can see it was generated just now.</p>
@@ -91,10 +97,56 @@
         </details>
       </section>
 
-      <section class="panel har" id="har" aria-live="polite" hidden></section>
-
       <section class="panel result" id="result" aria-live="polite" hidden></section>
     </div>
+  </div>
+  </div>
+
+  <div id="mode-har" role="tabpanel" aria-labelledby="tab-har" class="mode" hidden>
+    <section class="panel har-intro" aria-labelledby="har-h">
+      <div class="har-intro-head">
+        <p class="eyebrow">HAR triage</p>
+        <h2 id="har-h">Turn a customer’s HAR file into a safe, ready-to-file escalation</h2>
+        <p class="har-why">When a page breaks for a customer, support asks for a HAR file: a recording of every request their browser made. It’s the best evidence there is, but it’s also full of session cookies and tokens (anyone holding the file can act as that user) and, in a patient or customer portal, personal data. This tool makes the file safe to share and pulls out exactly what engineering needs.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-n">1</span>
+          <h3>Sanitize</h3>
+          <p>Removes cookies, auth and token headers, sign-in fields, tokens in URLs, and personal fields like name, DOB, MRN, email, phone and address. A second pass and a leak check make sure no copy survives anywhere in the file.</p>
+        </li>
+        <li>
+          <span class="step-n">2</span>
+          <h3>Scan</h3>
+          <p>Reads every request and flags the ones that failed (4xx, 5xx or blocked) or took 3 seconds or more. For each one it pulls the status, timing, request ID header (x-request-id, request-id, cf-ray and others) and the error response body.</p>
+        </li>
+        <li>
+          <span class="step-n">3</span>
+          <h3>Draft the escalation</h3>
+          <p>Builds the engineering ticket from what the scan found: summary line, browser, capture window, every failed request with its request ID for a log search, and the clean file to attach. You add the steps and the impact.</p>
+        </li>
+      </ol>
+      <p class="har-benefit"><b>Why it helps:</b> instead of scrolling through DevTools and copying request IDs by hand, you get a ticket in seconds, and the file you attach can’t leak a customer’s session.</p>
+      <div class="dropzone" id="har-drop">
+        <p class="dz-title">Drop a .har file here</p>
+        <div class="dz-actions">
+          <button type="button" id="har-load">Choose a HAR file</button>
+          <button type="button" class="secondary" id="har-sample">Try the sample: a fictional patient portal</button>
+        </div>
+        <input type="file" id="har-file" accept=".har,application/json" hidden>
+        <p class="muted small">Runs entirely in your browser. No sign-in, nothing is uploaded, and no AI is involved in these three steps.</p>
+      </div>
+      <details class="capture-help">
+        <summary>How a customer captures a HAR file in Chrome</summary>
+        <ol>
+          <li>Open the page, then press F12 (or Cmd+Option+I on a Mac) and choose the <b>Network</b> tab.</li>
+          <li>Check <b>Preserve log</b>, then reproduce the problem.</li>
+          <li>Click the download arrow (<b>Export HAR</b>) and send the file to support.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="panel har" id="har" aria-live="polite" hidden></section>
   </div>
 
   <footer class="muted small">

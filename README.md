@@ -13,9 +13,9 @@ Paste a failed Claude API request, some log lines, or a customer's ticket. Code 
 3. **Explain with Claude.** One call with a JSON schema returns the headline, whose side the fix is on, evidence, ordered fix steps, retry guidance, docs, open questions, the two replies, and whether to escalate. The doc links are an enum of 16 pages checked by hand, so Claude can't invent a URL.
 4. **Gate every call.** See below.
 
-## HAR files
+## HAR triage
 
-**Load a HAR file** (or drop one on the input box, or paste one into it) and the page sanitizes it in the browser before anything else happens. Sanitizing is not optional: a HAR records every header, cookie and body, so it usually holds session cookies, tokens and, in a customer or patient portal, personal data.
+The page has two tools on tabs. **HAR triage** (also at `/#har`) turns a customer's HAR file into a safe, ready-to-file engineering escalation in three steps: sanitize, scan, draft. It runs entirely in the browser, needs no sign-in and uses no AI. Choose or drop a .har file on that tab (or paste one into the explainer's text box, which switches tabs) and the page sanitizes it before anything else happens. Sanitizing is not optional: a HAR records every header, cookie and body, so it usually holds session cookies, tokens and, in a customer or patient portal, personal data.
 
 `public/har.js` removes:
 - Cookie and Set-Cookie headers, cookie values, and auth, API key, CSRF and session headers
@@ -26,7 +26,7 @@ Paste a failed Claude API request, some log lines, or a customer's ticket. Code 
 
 Then a **second pass** removes every remaining copy of a value the first pass took out (a patient ID that also sits in a URL path, a name in the page title), and a **leak check** searches the cleaned file for every original value; the download button stays off if anything is found. Request IDs, status codes, error codes, URL paths and timings are kept on purpose.
 
-The panel lists failed (4xx, 5xx, blocked) and slow (3 s or more) requests with their request IDs, downloads the sanitized HAR, and builds an **escalation draft** for engineering by code. **Send failed requests to the explainer** puts a short sanitized summary in the text box; nothing is sent until you click Explain. `public/samples/lumen-care-portal-demo.har` is a fictional patient-portal capture with planted failures and fake secrets for demos and tests.
+The scan lists failed (4xx, 5xx, blocked) and slow (3 s or more) requests with their status, timing, request ID header and error message, and the draft step builds an **escalation** for engineering by code from those findings. **Send these to the API error explainer** puts a short sanitized summary in the text box; nothing is sent until you click Explain. `public/samples/lumen-care-portal-demo.har` is a fictional patient-portal capture with planted failures and fake secrets for demos and tests.
 
 Pasted text that isn't a HAR still goes through the server-side `redact()` in `lib/catalog.js`, which now also removes Cookie and Set-Cookie lines, bearer tokens and JWTs.
 

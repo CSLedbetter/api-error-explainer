@@ -20,13 +20,14 @@
 <script src="/cache.js" defer></script>
 <script src="/auth.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/har-ui.js" type="module"></script>
 </head>
 <body>
 <div class="wrap">
   <header class="hero">
     <p class="eyebrow">Support tooling demo</p>
     <h1>API Error Explainer</h1>
-    <p class="lede">Paste a failed Claude API request, some log lines, or a customer’s ticket. It pulls out the hard facts with code, then Claude explains what went wrong, links the right docs, and drafts two replies: one for the customer’s admin and one for an executive.</p>
+    <p class="lede">Paste a failed Claude API request, some log lines, or a customer’s ticket, or load a HAR file. It pulls out the hard facts with code, then Claude explains what went wrong, links the right docs, and drafts two replies: one for the customer’s admin and one for an executive.</p>
     <nav class="family" aria-label="Related tools">
       <a href="https://doc-gap-finder.caseyledbetter.com">Doc Gap Finder</a>
       <span aria-current="page">API Error Explainer</span>
@@ -58,7 +59,13 @@
         <div class="actions">
           <button type="button" id="explain" disabled>Explain</button>
           <span class="muted small" id="count">0 / 8,000</span>
-          <span class="muted small">API keys in pasted text are removed before anything is sent.</span>
+          <span class="muted small">API keys, cookies and tokens in pasted text are removed before anything is sent.</span>
+        </div>
+        <div class="har-row">
+          <button type="button" class="secondary" id="har-load">Load a HAR file</button>
+          <button type="button" class="link" id="har-sample">Try a sample HAR</button>
+          <input type="file" id="har-file" accept=".har,application/json" hidden>
+          <span class="muted small">HAR files are sanitized in your browser first: cookies, tokens, auth headers and personal fields never leave this page. You can also drop a .har here.</span>
         </div>
         <details class="own" id="own">
           <summary>Bring your own error: make a real one in 10 seconds</summary>
@@ -83,6 +90,8 @@
           <p class="muted small">These are bash commands for macOS, Linux, or Git Bash and WSL on Windows. You can also paste an error from your own app’s logs or an SDK exception. Please don’t paste anything confidential.</p>
         </details>
       </section>
+
+      <section class="panel har" id="har" aria-live="polite" hidden></section>
 
       <section class="panel result" id="result" aria-live="polite" hidden></section>
     </div>

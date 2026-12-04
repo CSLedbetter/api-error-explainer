@@ -40,6 +40,15 @@ test('removes API keys before anything is sent', () => {
   assert.doesNotMatch(text, /AbCdEf|abcdefghijklmnop/);
 });
 
+test('removes cookies, bearer tokens and JWTs from pasted text', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1XzEyMyJ9.c2lnbmF0dXJlMTIzNDU2';
+  const input = `HTTP/2 401\nset-cookie: sid=abc123secretvalue; Path=/; HttpOnly\ncookie: sid=abc123secretvalue; csrf=zz99yy88\nlog: retrying with Bearer ${jwt}\n{"token":"${jwt}"}`;
+  const { text, redactions } = redact(input);
+  assert.doesNotMatch(text, /abc123secretvalue|zz99yy88|eyJ/);
+  assert.match(text, /HTTP\/2 401/);
+  assert.ok(redactions >= 4);
+});
+
 test('Claude can only cite pages from the checked doc list', () => {
   assert.deepEqual(SCHEMA.properties.docs.items.properties.url.enum, DOCS.map((d) => d.url));
 });

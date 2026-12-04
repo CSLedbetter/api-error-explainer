@@ -184,7 +184,7 @@ function render(data, saved) {
     ['Message', facts.message], ['Rate-limit headers', facts.ratelimit_headers?.join('\n')],
   ].filter(([, v]) => v != null && v !== '');
   if (!rows.length) rows.push(['Nothing structured', 'No status, error type, or request ID found in the text.']);
-  if (data.redactions) rows.push(['Removed', `${data.redactions} API key${data.redactions > 1 ? 's' : ''} before sending`]);
+  if (data.redactions) rows.push(['Removed', `${data.redactions} key${data.redactions > 1 ? 's, cookies or tokens' : ', cookie or token'} before sending`]);
   f('facts').replaceChildren(...rows.flatMap(([k, v]) => [
     Object.assign(document.createElement('dt'), { textContent: k }),
     Object.assign(document.createElement('dd'), { textContent: String(v) }),
